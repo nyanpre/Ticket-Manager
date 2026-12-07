@@ -126,6 +126,19 @@ function fmtDate(d){
   var w = ['日','月','火','水','木','金','土'][d.getDay()];
   return d.getFullYear() + '/' + (d.getMonth()+1) + '/' + d.getDate() + '（' + w + '）';
 }
+function fmtRange(ev){
+  if(!ev.date) return '\u672A\u5B9A';
+  var s = fmtDate(ev.date);
+  if(ev.endDate && ev.endDate > ev.date){
+    var e = ev.endDate;
+    var w = ['\u65E5','\u6708','\u706B','\u6C34','\u6728','\u91D1','\u571F'][e.getDay()];
+    var tail = (e.getFullYear() === ev.date.getFullYear())
+      ? (e.getMonth()+1) + '/' + e.getDate() + '\uFF08' + w + '\uFF09'
+      : fmtDate(e);
+    s += ' \u301C ' + tail;
+  }
+  return s;
+}
 function dateKey(d){
   return d.getFullYear() + '-' + (d.getMonth()+1) + '-' + d.getDate();
 }
@@ -154,6 +167,36 @@ function fallbackEventDate(row){
     if(mo < new Date().getMonth()+1) yr += 1;
   }
   return new Date(yr, mo-1, da);
+}
+
+var WBS_DATES = {};
+function parseDateRange(s){
+  if(!s) return null;
+  var str = String(s);
+  var m = str.match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+  if(!m) return null;
+  var start = new Date(+m[1], +m[2]-1, +m[3]);
+  var end = start;
+  var rest = str.slice(m.index + m[0].length);
+  var m2 = rest.match(/\u301C\s*(?:(\d{4})[\/\-])?(\d{1,2})[\/\-](\d{1,2})/);
+  if(m2){
+    var ey = m2[1] ? +m2[1] : start.getFullYear();
+    if(!m2[1] && (+m2[2] < start.getMonth()+1)) ey += 1;
+    end = new Date(ey, +m2[2]-1, +m2[3]);
+  }
+  return { start:start, end:end };
+}
+function buildWbsMap(table){
+  var map = {};
+  (table.rows || []).forEach(function(r){
+    var c = r.c || [];
+    function val(i){ var cell = c[i]; return cell ? (cell.f != null ? cell.f : (cell.v != null ? String(cell.v) : '')) : ''; }
+    var name = (val(0) || '').trim();
+    if(!name || map[name]) return;
+    var rng = parseDateRange(val(4));
+    if(rng) map[name] = rng;
+  });
+  return map;
 }
 
 var EVENTS = [];
@@ -201,6 +244,11 @@ function buildEvents(table){
       }
     }
     ev.date = d;
+    var wr = WBS_DATES[ev.name];
+    if(wr){
+      if(!ev.date) ev.date = wr.start;
+      if(ev.date && wr.end && wr.end > ev.date && wr.start <= ev.date) ev.endDate = wr.end;
+    }
     var dl = null;
     ev.phases.forEach(function(p){ if(p.deadline && (!dl || p.deadline < dl)) dl = p.deadline; });
     ev.firstDeadline = dl;
@@ -253,7 +301,7 @@ function renderList(){
   }
   EVENTS.forEach(function(ev){
     h += '<div class="event"><h2>' + esc(ev.name) + '</h2>';
-    h += '<div class="when">開催日：' + (ev.date ? fmtDate(ev.date) : '未定')
+    h += '<div class="when">開催日：' + fmtRange(ev)
       + (ev.time ? ' ／ ' + esc(ev.time) : '') + '</div>';
     if(ev.venue) h += '<div class="venue">会場：' + esc(ev.venue) + '</div>';
     h += '<div style="margin-top:6px;">' + statusChip(ev.status) + '</div>';
@@ -279,7 +327,14 @@ function buildMarks(){
   calMarks = {};
   function add(d, item){ if(!d) return; var k = dateKey(d); (calMarks[k] = calMarks[k] || []).push(item); }
   EVENTS.forEach(function(ev){
-    add(ev.date, { kind:'ev', ev:ev, phase:null });
+    if(ev.date){
+      var lastEv = (ev.endDate && ev.endDate > ev.date) ? ev.endDate : ev.date;
+      var curEv = new Date(ev.date.getFullYear(), ev.date.getMonth(), ev.date.getDate());
+      while(curEv <= lastEv){
+        add(curEv, { kind:'ev', ev:ev, phase:null });
+        curEv.setDate(curEv.getDate()+1);
+      }
+    }
     ev.phases.forEach(function(p){ add(p.deadline, { kind:'dl', ev:ev, phase:p }); });
   });
 }
@@ -346,7 +401,7 @@ function showDetail(k){
     if(seen[ev.name]) return;
     seen[ev.name] = true;
     h += '<div class="detail-card"><h3>' + esc(ev.name) + '</h3>'
-      + '<div class="row">開催日：' + (ev.date ? fmtDate(ev.date) : '未定') + (ev.time ? ' ／ ' + esc(ev.time) : '') + '</div>'
+      + '<div class="row">開催日：' + fmtRange(ev) + (ev.time ? ' ／ ' + esc(ev.time) : '') + '</div>'
       + (ev.venue ? '<div class="row">会場：' + esc(ev.venue) + '</div>' : '')
       + '<div class="row">' + statusChip(ev.status) + '</div>';
     ev.phases.forEach(function(p){
@@ -381,25 +436,41 @@ function render(){
 window.google = window.google || {};
 google.visualization = google.visualization || {};
 google.visualization.Query = google.visualization.Query || {};
-google.visualization.Query.setResponse = function(resp){
+var mainTable = null;
+function finishLoad(){
   try{
-    if(!resp || !resp.table) throw new Error('データ形式が不正です');
-    EVENTS = buildEvents(resp.table);
+    EVENTS = buildEvents(mainTable);
     buildMarks();
     render();
   }catch(e){
-    document.getElementById('app').innerHTML = '<div class="err">読み込みに失敗しました：' + esc(e.message) + '</div>';
+    document.getElementById('app').innerHTML = '<div class="err">\u8AAD\u307F\u8FBC\u307F\u306B\u5931\u6557\u3057\u307E\u3057\u305F\uFF1A' + esc(e.message) + '</div>';
   }
+}
+google.visualization.Query.setResponse = function(resp){
+  if(!resp || !resp.table){
+    if(!mainTable){
+      document.getElementById('app').innerHTML = '<div class="err">\u8AAD\u307F\u8FBC\u307F\u306B\u5931\u6557\u3057\u307E\u3057\u305F\uFF1A\u30C7\u30FC\u30BF\u5F62\u5F0F\u304C\u4E0D\u6B63\u3067\u3059</div>';
+    } else { finishLoad(); }
+    return;
+  }
+  if(!mainTable){
+    mainTable = resp.table;
+    loadSheet('WBS', function(){ finishLoad(); });
+    return;
+  }
+  WBS_DATES = buildWbsMap(resp.table);
+  finishLoad();
 };
-
-(function load(){
-  var s = document.createElement('script');
-  s.src = 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/gviz/tq?tqx=out:json&sheet=' + encodeURIComponent(SHEET_NAME);
-  s.onerror = function(){
-    document.getElementById('app').innerHTML = '<div class="err">スプレッドシートを読み込めませんでした。共有設定（リンクを知っている全員が閲覧可）をご確認ください。</div>';
+function loadSheet(name, onerror){
+  var sc = document.createElement('script');
+  sc.src = 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/gviz/tq?tqx=out:json&sheet=' + encodeURIComponent(name);
+  sc.onerror = function(){
+    if(onerror){ onerror(); return; }
+    document.getElementById('app').innerHTML = '<div class="err">\u30B9\u30D7\u30EC\u30C3\u30C9\u30B7\u30FC\u30C8\u3092\u8AAD\u307F\u8FBC\u3081\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u5171\u6709\u8A2D\u5B9A\uFF08\u30EA\u30F3\u30AF\u3092\u77E5\u3063\u3066\u3044\u308B\u5168\u54E1\u304C\u95B2\u89A7\u53EF\uFF09\u3092\u3054\u78BA\u8A8D\u304F\u3060\u3055\u3044\u3002</div>';
   };
-  document.body.appendChild(s);
-})();
+  document.body.appendChild(sc);
+}
+(function load(){ loadSheet(SHEET_NAME, null); })();
 </script>
 </body>
 </html>
