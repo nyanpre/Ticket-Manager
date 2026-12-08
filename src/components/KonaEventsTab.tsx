@@ -389,9 +389,6 @@ export function KonaEventsTab({ onCreateManaged }: { onCreateManaged?: (ev: Kona
     <div className="space-y-3">
       <div className="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-1">
         <h2 className="text-base font-bold text-slate-900">こなイベ管理</h2>
-        <p className="text-[11px] text-slate-400">
-          月音こな関連イベント一覧（出典：スプレッドシート「こなイベ管理」／開くたびに最新を取得）
-        </p>
         <div className="flex gap-2 pt-2">
           <button
             onClick={() => setView('list')}
