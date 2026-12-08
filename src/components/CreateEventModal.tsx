@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Plus, Trash2, CalendarPlus, X, Clock, Bell } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
@@ -17,9 +17,10 @@ interface Props {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: () => void;
+  initial?: { title?: string; eventDate?: string; applicationDeadline?: string };
 }
 
-export function CreateEventModal({ groupId, isOpen, onClose, onSuccess }: Props) {
+export function CreateEventModal({ groupId, isOpen, onClose, onSuccess, initial }: Props) {
   const [title, setTitle] = useState('');
   const [eventDate, setEventDate] = useState('');
   const [applicationDeadline, setApplicationDeadline] = useState('');
@@ -29,6 +30,14 @@ export function CreateEventModal({ groupId, isOpen, onClose, onSuccess }: Props)
   const [ticketingFee, setTicketingFee] = useState('330');
   const [selectedSessions, setSelectedSessions] = useState<string[]>(['昼の部', '夜の部']);
   const [creating, setCreating] = useState(false);
+
+  useEffect(() => {
+    if (isOpen && initial) {
+      if (initial.title !== undefined) setTitle(initial.title);
+      if (initial.eventDate !== undefined) setEventDate(initial.eventDate);
+      if (initial.applicationDeadline !== undefined) setApplicationDeadline(initial.applicationDeadline);
+    }
+  }, [isOpen, initial]);
 
   if (!isOpen) return null;
 
@@ -124,9 +133,9 @@ export function CreateEventModal({ groupId, isOpen, onClose, onSuccess }: Props)
             </div>
             <div>
               <span className="text-[10px] font-bold tracking-wider text-emerald-700 uppercase bg-emerald-100/80 px-2 py-0.5 rounded-full">
-                New Event
+                Managed Event
               </span>
-              <h3 className="text-sm font-bold text-slate-800 mt-0.5">イベント新規登録</h3>
+              <h3 className="text-sm font-bold text-slate-800 mt-0.5">管理イベント作成</h3>
             </div>
           </div>
           <button
@@ -271,7 +280,7 @@ export function CreateEventModal({ groupId, isOpen, onClose, onSuccess }: Props)
               disabled={creating}
               className="w-full mt-3 py-3 bg-emerald-600 active:bg-emerald-700 text-white font-semibold rounded-xl text-xs shadow-md shadow-emerald-200 transition"
             >
-              {creating ? '登録中...' : 'この内容でイベントを作成'}
+              {creating ? '登録中...' : 'この内容で管理イベントを作成'}
             </button>
           </form>
         </div>

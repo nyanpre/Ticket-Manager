@@ -29,7 +29,7 @@ interface Phase {
   note: string;
 }
 
-interface KonaEvent {
+export interface KonaEvent {
   name: string;
   phases: Phase[];
   date: Date | null;
@@ -251,7 +251,7 @@ interface Mark {
   phase: Phase | null;
 }
 
-export function KonaEventsTab() {
+export function KonaEventsTab({ onCreateManaged }: { onCreateManaged?: (ev: KonaEvent) => void }) {
   const [events, setEvents] = useState<KonaEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -466,6 +466,14 @@ export function KonaEventsTab() {
                 </a>
               )}
               {ev.note && <p className="text-[11px] text-slate-500 leading-relaxed break-words">{ev.note}</p>}
+              {onCreateManaged && (
+                <button
+                  onClick={() => onCreateManaged(ev)}
+                  className="w-full py-2 bg-emerald-600 active:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition cursor-pointer"
+                >
+                  管理イベントを作成
+                </button>
+              )}
             </div>
           ))}
           {events.length === 0 && (
@@ -620,6 +628,14 @@ export function KonaEventsTab() {
                         </a>
                       )}
                       {ev.note && <p className="text-[11px] text-slate-500 leading-relaxed break-words">{ev.note}</p>}
+                      {onCreateManaged && (
+                        <button
+                          onClick={() => onCreateManaged(ev)}
+                          className="w-full py-2 bg-emerald-600 active:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition cursor-pointer"
+                        >
+                          管理イベントを作成
+                        </button>
+                      )}
                     </div>
                   );
                 })

@@ -13,7 +13,7 @@ import { MyPageModal } from '../components/MyPageModal';
 import { SettlementModal } from '../components/SettlementModal';
 import { ActivityModal } from '../components/ActivityModal';
 import { ProfileModal } from '../components/ProfileModal';
-import { KonaEventsTab } from '../components/KonaEventsTab';
+import { KonaEventsTab, type KonaEvent } from '../components/KonaEventsTab';
 import { saveJoinedGroupId } from '../utils/storage';
 
 export function GroupDashboard() {
@@ -34,6 +34,7 @@ export function GroupDashboard() {
   const [showActivity, setShowActivity] = useState(false);
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'list' | 'calendar' | 'table' | 'kona'>('list');
+  const [createInitial, setCreateInitial] = useState<{ title?: string; eventDate?: string; applicationDeadline?: string } | undefined>(undefined);
 
   const [showAllPastEvents, setShowAllPastEvents] = useState(false);
 
@@ -249,7 +250,23 @@ export function GroupDashboard() {
   if (!group) return <div className="p-8 text-center text-xs text-slate-400">読み込み中...</div>;
 
   const isKonaGroup = group.name.trim() === 'こなイベ';
-  const effectiveView = viewMode === 'kona' && !isKonaGroup ? 'list' : viewMode;
+  const effectiveView = (viewMode === 'kona' && !isKonaGroup) || (viewMode === 'calendar' && isKonaGroup) ? 'list' : viewMode;
+
+  const toISODate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const handleCreateManagedFromKona = (ev: KonaEvent) => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const upcoming = ev.phases
+      .map((ph) => ph.deadline)
+      .filter((d): d is Date => !!d && d >= today)
+      .sort((a, b) => a.getTime() - b.getTime());
+    setCreateInitial({
+      title: ev.name,
+      eventDate: ev.date ? toISODate(ev.date) : '',
+      applicationDeadline: upcoming[0] ? toISODate(upcoming[0]) : '',
+    });
+    setShowEventModal(true);
+  };
 
   return (
     <div className="min-h-screen bg-slate-100 flex flex-col pt-safe pb-safe font-['Noto_Sans_JP']">
@@ -266,7 +283,7 @@ export function GroupDashboard() {
 
         {/* コントロールバー */}
         <div className="flex items-center justify-between gap-1.5 px-0.5">
-          <div className="bg-slate-200/80 p-0.5 rounded-xl flex items-center gap-0.5 min-w-0">
+          <div className="bg-slate-200/80 p-0.5 rounded-xl flex items-center gap-0.5 min-w-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <button
               onClick={() => setViewMode('list')}
               className={`flex items-center gap-0.5 px-1.5 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap transition shrink-0 cursor-pointer ${
@@ -274,8 +291,9 @@ export function GroupDashboard() {
               }`}
             >
               <List className="w-3 h-3 shrink-0" />
-              <span>リスト</span>
+              <span>{isKonaGroup ? '管理' : 'リスト'}</span>
             </button>
+            {!isKonaGroup && (
             <button
               onClick={() => setViewMode('calendar')}
               className={`flex items-center gap-0.5 px-1.5 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap transition shrink-0 cursor-pointer ${
@@ -285,6 +303,7 @@ export function GroupDashboard() {
               <CalendarIcon className="w-3 h-3 shrink-0" />
               <span>カレンダー</span>
             </button>
+            )}
             <button
               onClick={() => setViewMode('table')}
               className={`flex items-center gap-0.5 px-1.5 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap transition shrink-0 cursor-pointer ${
@@ -302,17 +321,17 @@ export function GroupDashboard() {
                 }`}
               >
                 <Sparkles className="w-3 h-3 shrink-0" />
-                <span>こなイベ情報</span>
+                <span>イベント一覧</span>
               </button>
             )}
           </div>
 
           <button
-            onClick={() => setShowEventModal(true)}
+            onClick={() => { setCreateInitial(undefined); setShowEventModal(true); }}
             className="flex items-center gap-1 px-2.5 py-2 bg-indigo-600 active:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm transition shrink-0 whitespace-nowrap cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5 shrink-0" />
-            <span>新規イベント</span>
+            <span>管理イベント作成</span>
           </button>
         </div>
 
@@ -322,7 +341,7 @@ export function GroupDashboard() {
             <div className="bg-white rounded-3xl p-8 text-center border border-slate-200/80 shadow-sm space-y-2">
               <Ticket className="w-8 h-8 text-slate-300 mx-auto" />
               <p className="text-xs font-medium text-slate-500">予定されているイベントはありません</p>
-              <p className="text-[11px] text-slate-400">右上の「新規イベント」から登録してください</p>
+              <p className="text-[11px] text-slate-400">右上の「管理イベント作成」から登録してください</p>
             </div>
           ) : (
             <div className="space-y-4">
@@ -408,7 +427,7 @@ export function GroupDashboard() {
         )}
 
         {effectiveView === 'kona' && isKonaGroup && (
-          <KonaEventsTab />
+          <KonaEventsTab onCreateManaged={handleCreateManagedFromKona} />
         )}
       </div>
 
@@ -416,6 +435,7 @@ export function GroupDashboard() {
         <CreateEventModal
           groupId={groupId}
           isOpen={showEventModal}
+          initial={createInitial}
           onClose={() => setShowEventModal(false)}
           onSuccess={() => fetchGroupData(true)}
         />
