@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { Ticket, Plus, List, Calendar as CalendarIcon, Table as TableIcon, ChevronDown, ChevronUp } from 'lucide-react';
+import { Ticket, Plus, List, Calendar as CalendarIcon, Table as TableIcon, ChevronDown, ChevronUp, Sparkles } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import type { Group, GroupMember, EventItem, EventSession, Application, MemberDemand } from '../types/index';
 import { GroupHeader } from '../components/GroupHeader';
@@ -13,6 +13,7 @@ import { MyPageModal } from '../components/MyPageModal';
 import { SettlementModal } from '../components/SettlementModal';
 import { ActivityModal } from '../components/ActivityModal';
 import { ProfileModal } from '../components/ProfileModal';
+import { KonaEventsTab } from '../components/KonaEventsTab';
 import { saveJoinedGroupId } from '../utils/storage';
 
 export function GroupDashboard() {
@@ -32,7 +33,7 @@ export function GroupDashboard() {
   const [showSettlement, setShowSettlement] = useState(false);
   const [showActivity, setShowActivity] = useState(false);
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
-  const [viewMode, setViewMode] = useState<'list' | 'calendar' | 'table'>('list');
+  const [viewMode, setViewMode] = useState<'list' | 'calendar' | 'table' | 'kona'>('list');
 
   const [showAllPastEvents, setShowAllPastEvents] = useState(false);
 
@@ -247,6 +248,9 @@ export function GroupDashboard() {
 
   if (!group) return <div className="p-8 text-center text-xs text-slate-400">読み込み中...</div>;
 
+  const isKonaGroup = group.name.trim() === 'こなイベ';
+  const effectiveView = viewMode === 'kona' && !isKonaGroup ? 'list' : viewMode;
+
   return (
     <div className="min-h-screen bg-slate-100 flex flex-col pt-safe pb-safe font-['Noto_Sans_JP']">
       <div className="max-w-md w-full mx-auto px-4 py-4 space-y-4 flex-1">
@@ -266,7 +270,7 @@ export function GroupDashboard() {
             <button
               onClick={() => setViewMode('list')}
               className={`flex items-center gap-0.5 px-1.5 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap transition shrink-0 cursor-pointer ${
-                viewMode === 'list' ? 'bg-white text-indigo-600 shadow-xs' : 'text-slate-500 hover:text-slate-700'
+                effectiveView === 'list' ? 'bg-white text-indigo-600 shadow-xs' : 'text-slate-500 hover:text-slate-700'
               }`}
             >
               <List className="w-3 h-3 shrink-0" />
@@ -275,7 +279,7 @@ export function GroupDashboard() {
             <button
               onClick={() => setViewMode('calendar')}
               className={`flex items-center gap-0.5 px-1.5 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap transition shrink-0 cursor-pointer ${
-                viewMode === 'calendar' ? 'bg-white text-indigo-600 shadow-xs' : 'text-slate-500 hover:text-slate-700'
+                effectiveView === 'calendar' ? 'bg-white text-indigo-600 shadow-xs' : 'text-slate-500 hover:text-slate-700'
               }`}
             >
               <CalendarIcon className="w-3 h-3 shrink-0" />
@@ -284,12 +288,23 @@ export function GroupDashboard() {
             <button
               onClick={() => setViewMode('table')}
               className={`flex items-center gap-0.5 px-1.5 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap transition shrink-0 cursor-pointer ${
-                viewMode === 'table' ? 'bg-white text-indigo-600 shadow-xs' : 'text-slate-500 hover:text-slate-700'
+                effectiveView === 'table' ? 'bg-white text-indigo-600 shadow-xs' : 'text-slate-500 hover:text-slate-700'
               }`}
             >
               <TableIcon className="w-3 h-3 shrink-0" />
               <span>テーブル</span>
             </button>
+            {isKonaGroup && (
+              <button
+                onClick={() => setViewMode('kona')}
+                className={`flex items-center gap-0.5 px-1.5 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap transition shrink-0 cursor-pointer ${
+                  effectiveView === 'kona' ? 'bg-white text-indigo-600 shadow-xs' : 'text-slate-500 hover:text-slate-700'
+                }`}
+              >
+                <Sparkles className="w-3 h-3 shrink-0" />
+                <span>こなイベ情報</span>
+              </button>
+            )}
           </div>
 
           <button
@@ -302,7 +317,7 @@ export function GroupDashboard() {
         </div>
 
         {/* 画面ビュー表示 */}
-        {viewMode === 'list' && (
+        {effectiveView === 'list' && (
           events.length === 0 ? (
             <div className="bg-white rounded-3xl p-8 text-center border border-slate-200/80 shadow-sm space-y-2">
               <Ticket className="w-8 h-8 text-slate-300 mx-auto" />
@@ -375,14 +390,14 @@ export function GroupDashboard() {
           )
         )}
 
-        {viewMode === 'calendar' && (
+        {effectiveView === 'calendar' && (
           <CalendarView
             events={events}
             onSelectEvent={(ev) => setSelectedEventId(ev.id)}
           />
         )}
 
-        {viewMode === 'table' && (
+        {effectiveView === 'table' && (
           <TableView
             events={events}
             sessions={sessions}
@@ -390,6 +405,10 @@ export function GroupDashboard() {
             applications={applications}
             onSelectEvent={(ev: EventItem) => setSelectedEventId(ev.id)}
           />
+        )}
+
+        {effectiveView === 'kona' && isKonaGroup && (
+          <KonaEventsTab />
         )}
       </div>
 

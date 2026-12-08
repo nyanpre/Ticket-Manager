@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Ticket, Users, Plus, LogIn, LogOut, ChevronRight, User, CalendarDays } from 'lucide-react';
-import { KonaEventsTab } from '../components/KonaEventsTab';
+import { Ticket, Users, Plus, LogIn, LogOut, ChevronRight, User } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import type { Group } from '../types/index';
 import { AuthModal } from '../components/AuthModal';
@@ -16,7 +15,6 @@ export function HomePage() {
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [isInitialSetup, setIsInitialSetup] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [activeTab, setActiveTab] = useState<'groups' | 'kona'>('groups');
   const [newGroupName, setNewGroupName] = useState('');
   const [creating, setCreating] = useState(false);
 
@@ -213,30 +211,7 @@ export function HomePage() {
           </div>
         </div>
 
-        {/* タブ：グループ / こなイベ */}
-        <div className="flex gap-2">
-          <button
-            onClick={() => setActiveTab('groups')}
-            className={`flex-1 flex items-center justify-center gap-1 py-2.5 rounded-2xl text-xs font-bold cursor-pointer transition ${
-              activeTab === 'groups' ? 'bg-indigo-600 text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-200/80'
-            }`}
-          >
-            <Users className="w-3.5 h-3.5" />
-            グループ
-          </button>
-          <button
-            onClick={() => setActiveTab('kona')}
-            className={`flex-1 flex items-center justify-center gap-1 py-2.5 rounded-2xl text-xs font-bold cursor-pointer transition ${
-              activeTab === 'kona' ? 'bg-indigo-600 text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-200/80'
-            }`}
-          >
-            <CalendarDays className="w-3.5 h-3.5" />
-            こなイベ
-          </button>
-        </div>
-
-        {activeTab === 'groups' ? (
-          <>
+        <>
         {/* ユーザー情報バー / 未ログインバナー */}
         {currentUser ? (
           <div className="flex items-center justify-between px-1">
@@ -294,10 +269,7 @@ export function HomePage() {
             ))}
           </div>
         )}
-          </>
-        ) : (
-          <KonaEventsTab />
-        )}
+        </>
       </div>
 
       {/* グループ作成モーダル */}
