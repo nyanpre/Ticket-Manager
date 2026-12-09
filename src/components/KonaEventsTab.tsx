@@ -246,9 +246,40 @@ function StatusChip({ status }: { status: string }) {
 }
 
 interface Mark {
-  kind: 'ev' | 'dl';
+  kind: 'ev' | 'dl' | 'st';
   ev: KonaEvent;
   phase: Phase | null;
+}
+
+const KIND_LABEL: Record<Mark['kind'], string> = {
+  ev: '開催日',
+  dl: '申込締切',
+  st: '申込開始',
+};
+const KIND_TAG_CLASS: Record<Mark['kind'], string> = {
+  ev: 'bg-[#fbd9ae]',
+  dl: 'bg-[#f5cccc]',
+  st: 'bg-[#cdeacb]',
+};
+const KIND_CELL_CLASS: Record<Mark['kind'], string> = {
+  ev: 'bg-[#f6bd85] border-[#e89b4e]',
+  dl: 'bg-[#f2a0a0] border-[#d9534f]',
+  st: 'bg-[#a9dcb0] border-[#57a773]',
+};
+const KIND_CARD_CLASS: Record<Mark['kind'], string> = {
+  ev: 'border-l-[#e89b4e] bg-[#fff8ef]',
+  dl: 'border-l-[#d9534f] bg-[#fdf1f1]',
+  st: 'border-l-[#57a773] bg-[#f2f9f2]',
+};
+
+function KindTag({ kind }: { kind: Mark['kind'] }) {
+  return (
+    <span
+      className={`inline-block text-[11px] font-bold px-2 py-0.5 rounded-full border border-black/10 text-black whitespace-nowrap ${KIND_TAG_CLASS[kind]}`}
+    >
+      {KIND_LABEL[kind]}
+    </span>
+  );
 }
 
 export function KonaEventsTab({ onCreateManaged }: { onCreateManaged?: (ev: KonaEvent) => void }) {
@@ -349,7 +380,10 @@ export function KonaEventsTab({ onCreateManaged }: { onCreateManaged?: (ev: Kona
           cur.setDate(cur.getDate() + 1);
         }
       }
-      ev.phases.forEach((p) => add(p.deadline, { kind: 'dl', ev, phase: p }));
+      ev.phases.forEach((p) => {
+        add(p.start, { kind: 'st', ev, phase: p });
+        add(p.deadline, { kind: 'dl', ev, phase: p });
+      });
     });
     return map;
   }, [events]);
@@ -376,15 +410,6 @@ export function KonaEventsTab({ onCreateManaged }: { onCreateManaged?: (ev: Kona
 
   const todayKey = dateKey(todayStart());
   const selectedItems = selectedKey ? marks.get(selectedKey) || [] : [];
-  const selectedEvents = useMemo(() => {
-    const seen = new Set<string>();
-    return selectedItems.filter((it) => {
-      if (seen.has(it.ev.name)) return false;
-      seen.add(it.ev.name);
-      return true;
-    });
-  }, [selectedItems]);
-
   return (
     <div className="space-y-3">
       <div className="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-1">
@@ -518,7 +543,11 @@ export function KonaEventsTab({ onCreateManaged }: { onCreateManaged?: (ev: Kona
                 開催日
               </span>
               <span className="flex items-center gap-1">
-                <span className="w-2 h-2 rounded-sm bg-[#a9c6ec] border border-[#5b83c4]" />
+                <span className="w-2 h-2 rounded-sm bg-[#a9dcb0] border border-[#57a773]" />
+                申込開始
+              </span>
+              <span className="flex items-center gap-1">
+                <span className="w-2 h-2 rounded-sm bg-[#f2a0a0] border border-[#d9534f]" />
                 申込締切
               </span>
               <span>日付を押すと詳細が出ます</span>
@@ -563,14 +592,20 @@ export function KonaEventsTab({ onCreateManaged }: { onCreateManaged?: (ev: Kona
                       {items.slice(0, 3).map((it, i) => (
                         <span
                           key={i}
-                          title={it.kind === 'ev' ? it.ev.name : `締切：${it.phase?.label || ''}`}
-                          className={`block w-full truncate text-[9px] font-bold px-1 py-px rounded border ${
+                          title={
                             it.kind === 'ev'
-                              ? 'bg-[#f6bd85] border-[#e89b4e] text-slate-800'
-                              : 'bg-[#a9c6ec] border-[#5b83c4] text-slate-800'
-                          }`}
+                              ? it.ev.name
+                              : it.kind === 'dl'
+                                ? `締切：${it.phase?.label || ''}`
+                                : `開始：${it.phase?.label || ''}`
+                          }
+                          className={`block w-full truncate text-[9px] font-bold px-1 py-px rounded border text-slate-800 ${KIND_CELL_CLASS[it.kind]}`}
                         >
-                          {it.kind === 'ev' ? it.ev.name : `締切：${it.phase?.label || ''}`}
+                          {it.kind === 'ev'
+                            ? it.ev.name
+                            : it.kind === 'dl'
+                              ? `締切：${it.phase?.label || ''}`
+                              : `開始：${it.phase?.label || ''}`}
                         </span>
                       ))}
                       {items.length > 3 && (
@@ -586,33 +621,71 @@ export function KonaEventsTab({ onCreateManaged }: { onCreateManaged?: (ev: Kona
           {selectedKey && (
             <div className="space-y-2">
               <p className="text-xs font-bold text-slate-600 px-1">
-                {selectedKey.replace(/-/g, '/')} のイベント・締切
+                {selectedKey.replace(/-/g, '/')} の開催・締切・開始
               </p>
-              {selectedEvents.length === 0 ? (
+              {selectedItems.length === 0 ? (
                 <div className="bg-white rounded-3xl p-4 text-xs text-slate-400 border border-slate-200/80">
-                  この日のイベント・締切はありません。
+                  この日の開催・締切・開始はありません。
                 </div>
               ) : (
-                selectedEvents.map((it) => {
+                selectedItems.map((it, idx) => {
                   const ev = it.ev;
+                  const p = it.phase;
                   return (
-                    <div key={ev.name} className="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-2">
+                    <div
+                      key={idx}
+                      className={`rounded-3xl p-4 shadow-sm border border-slate-200/80 border-l-4 space-y-2 ${KIND_CARD_CLASS[it.kind]}`}
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <KindTag kind={it.kind} />
+                        {p && it.kind !== 'ev' && (
+                          <span className="text-[11px] font-bold text-slate-600">{p.label || '申込'}</span>
+                        )}
+                        {it.kind === 'ev' ? (
+                          <StatusChip status={ev.status} />
+                        ) : (
+                          p && <StatusChip status={p.status} />
+                        )}
+                      </div>
                       <h3 className="font-bold text-sm text-slate-900 leading-snug">{ev.name}</h3>
-                      <p className="text-xs text-slate-700">
-                        開催日：{fmtRange(ev)}
-                        {ev.time ? ` ／ ${ev.time}` : ''}
-                      </p>
-                      {ev.venue && <p className="text-xs text-slate-500">会場：{ev.venue}</p>}
-                      <div>
-                        <StatusChip status={ev.status} />
-                      </div>
-                      <div className="space-y-1">
-                        {ev.phases.map((p, i) => (
-                          <p key={i} className="text-xs text-slate-600">
-                            ・{p.label || '申込'}：{phasePeriod(p)} <StatusChip status={p.status} />
+                      {it.kind === 'ev' && (
+                        <>
+                          <p className="text-xs text-slate-700">
+                            開催日：{fmtRange(ev)}
+                            {ev.time ? ` ／ ${ev.time}` : ''}
                           </p>
-                        ))}
-                      </div>
+                          {ev.venue && <p className="text-xs text-slate-500">会場：{ev.venue}</p>}
+                        </>
+                      )}
+                      {it.kind === 'dl' && p && p.deadline && (
+                        <p className="text-xs text-slate-700">
+                          {p.label || '申込'}の締切：{fmtDate(p.deadline)}
+                          <span className="font-bold text-rose-600 ml-1">
+                            {daysUntil(p.deadline) === 0
+                              ? '今日が締切！'
+                              : daysUntil(p.deadline) > 0
+                                ? `あと ${daysUntil(p.deadline)} 日`
+                                : '締切済み'}
+                          </span>
+                        </p>
+                      )}
+                      {it.kind === 'st' && p && p.start && (
+                        <p className="text-xs text-slate-700">
+                          {p.label || '申込'}の開始：{fmtDate(p.start)}
+                          {daysUntil(p.start) === 0 && (
+                            <span className="font-bold text-emerald-600 ml-1">今日から開始！</span>
+                          )}
+                          {daysUntil(p.start) > 0 && (
+                            <span className="font-bold text-emerald-600 ml-1">あと {daysUntil(p.start)} 日</span>
+                          )}
+                        </p>
+                      )}
+                      {it.kind !== 'ev' && (
+                        <p className="text-[11px] text-slate-500">
+                          開催日：{fmtRange(ev)}
+                          {ev.venue ? ` ／ ${ev.venue}` : ''}
+                        </p>
+                      )}
                       {ev.url && (
                         <a
                           href={ev.url}
